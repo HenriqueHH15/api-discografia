@@ -1,0 +1,217 @@
+openapi: 3.0.3
+
+info: 
+  title: API de Discografia
+  version: 1.0.0
+  description: API RESTful da disciplina Desenvolvimento Backend II para o trabalho final.
+
+servers:
+  - url: http://localhost:3000
+    description: Desenvolvimento
+
+tags:
+  - name: Albuns
+    description: Cadastro e consulta de albuns
+
+components: 
+  schemas:
+    Album:
+      type: object
+      required: [id, titulo, artista, ano, faixas, preco]
+      properties:
+        id: { type: integer, readOnly: true, example: 1 }
+        titulo: { type: string, example: Thriller }
+        artista: { type: string, example: Michael Jackson }
+        ano: { type: integer, example: 1982 }
+        faixas: { type: integer, example: 9 }
+        preco: { type: number, example: 300 }
+        tocando: { type: boolean, example: true }
+        descricao: { type: string, example: Album mais vendido de todos os tempos }
+
+    AlbumNovo:
+      type: object
+      required: [titulo, artista, ano, faixas, preco]
+      properties:
+        titulo: { type: string, example: Help! }
+        artista: { type: string, example: The Beatles }
+        ano: { type: integer, minimum: 1900, maximum: 2026, example: 1965 }
+        faixas: { type: integer, minimum: 1, maximum: 50, example: 14 }
+        preco: { type: number, minimum: 0, exclusiveMinimum: true, example: 250 }
+        tocando: { type: boolean, default: false }
+        descricao: { type: string }
+
+    AlbumParcial:
+      type: object
+      properties:
+        titulo: { type: string }
+        artista: { type: string }
+        ano: { type: integer, example: 1990 }
+        faixas: { type: integer, example: 8 }
+        preco: { type: number, example: 500 }
+        tocando: { type: boolean }
+        descricao: { type: string }
+
+    PaginaAlbuns:
+      type: object
+      properties:
+        dados:
+          type: array
+          items: { $ref: '#/components/schemas/Album' }
+        total: { type: integer, example: 6 }
+        pagina: { type: integer, example: 1 }
+        limite: { type: integer, example: 10 }
+
+    Erro:
+      type: object
+      required: [erro]
+      properties:
+        erro: { type: string, example: Album não encontrado }
+
+  parameters:
+    IdAlbum:
+      in: path
+      name: id
+      required: true
+      description: Identificador do Album
+      schema: { type: integer, minimum: 1, example: 1 }
+
+  responses:
+    RequisicaoInvalida:
+      description: Parâmetro malformado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    NaoEncontrado:
+      description: Album não encontrado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    TipoNaoSuportado:
+      description: O corpo não foi enviado como application/json
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    EntidadeInvalida:
+      description: Corpo com campos ausentes ou de tipo inválido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    Conflito:
+      description: Conflito com o estado atual (nome repetido por artista ou album tocando)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro'}
+
+paths:
+  /albuns:
+    get:
+      tags: [Albuns]
+      operationId: listarAlbuns
+      summary: Lista os albuns, com filtros e paginação
+      parameters:
+        - { in: query, name: busca, schema: { type: string } }
+        - { in: query, name: precoMin, schema: { type: number } }
+        - { in: query, name: precoMax, schema: { type: number } }
+        - { in: query, name: ordem, schema: { type: string, enum: [titulo, preco, ano, faixas] } }
+        - { in: query, name: direcao, schema: { type: string, enum: [asc, desc], default: asc } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+      responses:
+        '200':
+          description: Página de albuns
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginaAlbuns' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+    post:
+      tags: [Albuns]
+      operationId: criarAlbum
+      summary: Cria um album
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlbumNovo' }
+      responses:
+        '201':
+          description: Album criado
+          headers:
+            Location:
+              description: URI do novo album
+              schema: { type: string, example: /albuns/7 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Album' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '415': { $ref: '#/components/responses/TipoNaoSuportado' }
+        '422': { $ref: '#/components/responses/EntidadeInvalida' }
+  
+  /albuns/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdAlbum'
+
+    get:
+      tags: [Albuns]
+      operationId: buscarAlbum
+      summary: Busca um album pelo id
+      responses:
+        '200':
+          description: Album encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Album' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+    put:
+      tags: [Albuns]
+      operationId: substituirAlbum
+      summary: Substitui um album por completo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlbumNovo' }
+      responses:
+        '200':
+          description: Album substituído
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Album' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '415': { $ref: '#/components/responses/TipoNaoSuportado' }
+        '422': { $ref: '#/components/responses/EntidadeInvalida' }
+
+    patch:
+      tags: [Albuns]
+      operationId: atualizarAlbum
+      summary: Atualiza parte de um album
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlbumParcial' }
+      responses:
+        '200':
+          description: Album atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Album' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '415': { $ref: '#/components/responses/TipoNaoSuportado' }
+        '422': { $ref: '#/components/responses/EntidadeInvalida' }
+
+    delete:
+      tags: [Albuns]
+      operationId: removerAlbum
+      summary: Remove um album
+      responses:
+        '204':
+          description: Album removido (sem corpo)
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
